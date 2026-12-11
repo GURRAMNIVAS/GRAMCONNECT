@@ -117,13 +117,10 @@ export default function ReportProblem() {
       setDescription(' ');
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       
-      // Fix for iOS/Android compatibility
       let mimeType = 'audio/webm';
-      if (MediaRecorder.isTypeSupported('audio/mp4')) {
-        mimeType = 'audio/mp4'; // iOS uses mp4
-      } else if (MediaRecorder.isTypeSupported('audio/webm')) {
-        mimeType = 'audio/webm'; // Android uses webm
-      }
+      if (MediaRecorder.isTypeSupported('audio/mp4')) mimeType = 'audio/mp4';
+      else if (MediaRecorder.isTypeSupported('audio/webm')) mimeType = 'audio/webm';
+      else if (MediaRecorder.isTypeSupported('audio/ogg')) mimeType = 'audio/ogg';
 
       const mediaRecorder = new MediaRecorder(stream, { mimeType });
       mediaRecorderRef.current = mediaRecorder;
@@ -156,16 +153,17 @@ export default function ReportProblem() {
     }
   };
 
-  // --- 3. PROCESS VOICE ---
+  // --- 3. PROCESS VOICE (THE FIX) ---
   const processVoiceToText = async (audioBlob: Blob, mimeType: string) => {
     try {
       const groqKey = import.meta.env.VITE_GROQ_API_KEY;
       
-      // Determine file extension based on MIME type
-      const fileExt = mimeType.includes('mp4') ? 'mp4' : 'webm';
-      
+      // Create a File object with correct extension for Groq API
+      const ext = mimeType.includes('mp4') ? 'mp4' : mimeType.includes('ogg') ? 'ogg' : 'webm';
+      const audioFile = new File([audioBlob], `voice.${ext}`, { type: mimeType });
+
       const formData = new FormData();
-      formData.append('file', audioBlob, `voice.${fileExt}`);
+      formData.append('file', audioFile);
       formData.append('model', 'whisper-large-v3');
       
       // FORCE TELUGU LANGUAGE
@@ -178,7 +176,12 @@ export default function ReportProblem() {
         body: formData,
       });
 
-      if (!transcribeRes.ok) throw new Error("Transcription failed");
+      if (!transcribeRes.ok) {
+        const errText = await transcribeRes.text();
+        console.error("Groq API Error:", errText);
+        throw new Error("Transcription failed");
+      }
+      
       const transcribeData = await transcribeRes.json();
       const rawText = transcribeData.text;
 
