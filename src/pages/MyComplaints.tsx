@@ -174,14 +174,14 @@ export default function MyComplaints() {
             filteredComplaints.map((complaint) => {
               const statusStyle = getStatusBadge(complaint.status);
               return (
-                <div key={complaint.id} className="data-card flex-col sm:flex-row items-start sm:items-center gap-4">
+                <div key={complaint.id} className="data-card flex flex-col md:flex-row gap-4 md:items-center">
                   
-                  {/* Image and Details */}
-                  <div className="flex gap-4 w-full sm:w-auto flex-1">
+                  {/* TOP SECTION (Image + Details) */}
+                  <div className="flex gap-4 w-full md:w-auto flex-1">
                     {complaint.image_url ? (
-                      <img src={complaint.image_url} alt="Evidence" className="w-20 h-20 sm:w-24 sm:h-24 object-cover rounded-xl border border-gray-200 flex-shrink-0" />
+                      <img src={complaint.image_url} alt="Evidence" className="w-20 h-20 md:w-24 md:h-24 object-cover rounded-xl border border-gray-200 flex-shrink-0" />
                     ) : (
-                      <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl bg-gray-100 flex items-center justify-center flex-shrink-0 border border-gray-200"><FileText size={28} className="text-gray-400" /></div>
+                      <div className="w-20 h-20 md:w-24 md:h-24 rounded-xl bg-gray-100 flex items-center justify-center flex-shrink-0 border border-gray-200"><FileText size={28} className="text-gray-400" /></div>
                     )}
 
                     <div className="flex-grow">
@@ -196,21 +196,21 @@ export default function MyComplaints() {
                         <span className="capitalize">{CATEGORIES.find(c => c.id === complaint.category)?.label || complaint.category.replace('_', ' ')}</span>
                       </div>
                       
-                      <p className="text-gray-600 text-sm mb-2 line-clamp-2 sm:line-clamp-1">{complaint.description}</p>
+                      <p className="text-gray-600 text-sm mb-2 line-clamp-2 md:line-clamp-1">{complaint.description}</p>
                       <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium">
                         <Clock size={14} /> {t('reported_on')} {new Date(complaint.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
                       </div>
                     </div>
                   </div>
 
-                  {/* Status and Button */}
-                  <div className="flex flex-row sm:flex-col justify-between items-center sm:items-end w-full sm:w-auto mt-2 sm:mt-0 gap-3 sm:gap-2 border-t sm:border-t-0 pt-3 sm:pt-0 border-gray-100">
+                  {/* BOTTOM SECTION (Status + Button) */}
+                  <div className="flex flex-row md:flex-col justify-between md:justify-center items-center gap-3 w-full md:w-auto border-t md:border-t-0 pt-4 md:pt-0 border-gray-100 mt-2 md:mt-0">
                     <span className={`px-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-2 ${statusStyle.bg} ${statusStyle.text}`}>
                       <span className={`w-2 h-2 rounded-full ${statusStyle.dot}`}></span>
                       {statusStyle.label}
                     </span>
 
-                    <button onClick={() => setSelectedComplaint(complaint)} className="px-4 py-2 border border-green-600 text-green-700 font-bold text-sm rounded-lg hover:bg-green-50 transition flex items-center gap-2">
+                    <button onClick={() => setSelectedComplaint(complaint)} className="px-4 py-2 border border-green-600 text-green-700 font-bold text-sm rounded-lg hover:bg-green-50 transition flex items-center justify-center gap-2 w-auto md:w-full">
                       {t('btn_view_details')} <ArrowRight size={16} />
                     </button>
                   </div>
