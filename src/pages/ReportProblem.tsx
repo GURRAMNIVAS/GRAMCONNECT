@@ -42,7 +42,6 @@ const Confetti = () => {
 };
 
 export default function ReportProblem() {
-  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const navigate = useNavigate();
   
@@ -52,11 +51,9 @@ export default function ReportProblem() {
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [isLocating, setIsLocating] = useState(false);
   
-  // Voice States
+  // Voice States (Using Native Speech Recognition)
   const [isListening, setIsListening] = useState(false);
-  const [isProcessingVoice, setIsProcessingVoice] = useState(false);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
+  const recognitionRef = useRef<any>(null);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -83,6 +80,7 @@ export default function ReportProblem() {
   useEffect(() => {
     return () => {
       if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+      if (recognitionRef.current) recognitionRef.current.stop();
     };
   }, []);
 
@@ -111,95 +109,52 @@ export default function ReportProblem() {
     }
   };
 
-  // --- 1. START RECORDING ---
-  const startRecording = async () => {
-    try {
-      setDescription(' ');
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      
-      let mimeType = 'audio/webm';
-      if (MediaRecorder.isTypeSupported('audio/mp4')) mimeType = 'audio/mp4';
-      else if (MediaRecorder.isTypeSupported('audio/webm')) mimeType = 'audio/webm';
-      else if (MediaRecorder.isTypeSupported('audio/ogg')) mimeType = 'audio/ogg';
-
-      const mediaRecorder = new MediaRecorder(stream, { mimeType });
-      mediaRecorderRef.current = mediaRecorder;
-      audioChunksRef.current = [];
-
-      mediaRecorder.ondataavailable = (event) => {
-        if (event.data.size > 0) audioChunksRef.current.push(event.data);
-      };
-
-      mediaRecorder.onstop = async () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
-        await processVoiceToText(audioBlob, mimeType);
-        stream.getTracks().forEach(track => track.stop());
-      };
-
-      mediaRecorder.start();
-      setIsListening(true);
-    } catch (err) {
-      toast.error("Please allow microphone access to use voice input.");
-      console.error(err);
-    }
-  };
-
-  // --- 2. STOP RECORDING ---
-  const stopRecording = () => {
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop();
-      setIsListening(false);
-      setIsProcessingVoice(true);
-    }
-  };
-
-  // --- 3. PROCESS VOICE (THE FIX) ---
-  const processVoiceToText = async (audioBlob: Blob, mimeType: string) => {
-    try {
-      const groqKey = import.meta.env.VITE_GROQ_API_KEY;
-      
-      // Create a File object with correct extension for Groq API
-      const ext = mimeType.includes('mp4') ? 'mp4' : mimeType.includes('ogg') ? 'ogg' : 'webm';
-      const audioFile = new File([audioBlob], `voice.${ext}`, { type: mimeType });
-
-      const formData = new FormData();
-      formData.append('file', audioFile);
-      formData.append('model', 'whisper-large-v3');
-      
-      // FORCE TELUGU LANGUAGE
-      formData.append('language', 'te'); 
-      formData.append('response_format', 'json');
-
-      const transcribeRes = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${groqKey}` },
-        body: formData,
-      });
-
-      if (!transcribeRes.ok) {
-        const errText = await transcribeRes.text();
-        console.error("Groq API Error:", errText);
-        throw new Error("Transcription failed");
-      }
-      
-      const transcribeData = await transcribeRes.json();
-      const rawText = transcribeData.text;
-
-      if (!rawText) throw new Error("No speech detected");
-
-      setDescription(rawText);
-
-    } catch (err) {
-      console.error("Voice processing error:", err);
-      toast.error("Could not process voice. Please type your complaint.");
-    } finally {
-      setIsProcessingVoice(false);
-    }
-  };
-
+  // --- NATIVE SPEECH RECOGNITION ---
   const toggleListening = () => {
-    if (isListening) stopRecording();
-    else startRecording();
+    const SpeechRecognition = window.SpeechRecognition || (window as any).webkitSpeechRecognition;
+    
+    if (!SpeechRecognition) {
+      return toast.error("Voice input is not supported in this browser. Please type.");
+    }
+
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'te-IN'; // Force Telugu (India)
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    recognition.onstart = () => setIsListening(true);
+    
+    recognition.onresult = (event: any) => {
+      let finalTranscript = '';
+      for (let i = event.resultIndex; i < event.results.length; ++i) {
+        if (event.results[i].isFinal) {
+          finalTranscript += event.results[i][0].transcript;
+        }
+      }
+      if (finalTranscript) {
+        setDescription((prev) => prev + ' ' + finalTranscript);
+      }
+    };
+
+    recognition.onerror = (event: any) => {
+      if (event.error === 'not-allowed') {
+        toast.error("Please allow microphone access.");
+      }
+      setIsListening(false);
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    recognition.start();
+    recognitionRef.current = recognition;
   };
 
   const getLocation = () => {
@@ -479,15 +434,12 @@ export default function ReportProblem() {
               <button 
                 type="button" 
                 onClick={toggleListening} 
-                disabled={isProcessingVoice}
                 className={`flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-bold transition-all ${
-                  isListening ? 'bg-red-500 text-white animate-pulse' : 
-                  isProcessingVoice ? 'bg-gray-600 text-white cursor-wait' : 
-                  'bg-green-500 text-white hover:bg-green-400'
+                  isListening ? 'bg-red-500 text-white animate-pulse' : 'bg-green-500 text-white hover:bg-green-400'
                 }`}
               >
-                {isListening ? <MicOff size={14} /> : isProcessingVoice ? <Loader2 size={14} className="animate-spin" /> : <Mic size={14} />} 
-                {isListening ? 'Stop & Process' : isProcessingVoice ? 'Analyzing Voice...' : '🎤 Speak'}
+                {isListening ? <MicOff size={14} /> : <Mic size={14} />} 
+                {isListening ? 'Stop Listening' : '🎤 Speak'}
               </button>
             </div>
             <textarea 
@@ -498,7 +450,6 @@ export default function ReportProblem() {
               placeholder="Describe the issue clearly... (You can speak using the button above)" 
               className="w-full bg-black/30 border border-white/20 text-white rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-green-500" 
             />
-            {isProcessingVoice && <p className="text-xs text-green-300 mt-2 animate-pulse">AI is listening and formatting your description...</p>}
           </div>
 
           <div>
@@ -518,7 +469,7 @@ export default function ReportProblem() {
             </div>
           </div>
 
-          <button type="submit" disabled={isSubmitting || isProcessingVoice} className="w-full bg-green-500 text-white py-4 rounded-xl font-bold hover:bg-green-400 transition disabled:bg-green-800 shadow-lg">
+          <button type="submit" disabled={isSubmitting} className="w-full bg-green-500 text-white py-4 rounded-xl font-bold hover:bg-green-400 transition disabled:bg-green-800 shadow-lg">
             {isSubmitting ? 'Uploading & Analyzing...' : 'Submit Complaint'}
           </button>
         </form>
