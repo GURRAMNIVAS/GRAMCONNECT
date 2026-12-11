@@ -80,14 +80,12 @@ export default function ReportProblem() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Cleanup timer on unmount
   useEffect(() => {
     return () => {
       if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
     };
   }, []);
 
-  // Start countdown when success screen appears
   useEffect(() => {
     if (successData) {
       const interval = setInterval(() => {
@@ -118,7 +116,16 @@ export default function ReportProblem() {
     try {
       setDescription(' ');
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mediaRecorder = new MediaRecorder(stream);
+      
+      // Fix for iOS/Android compatibility
+      let mimeType = 'audio/webm';
+      if (MediaRecorder.isTypeSupported('audio/mp4')) {
+        mimeType = 'audio/mp4'; // iOS uses mp4
+      } else if (MediaRecorder.isTypeSupported('audio/webm')) {
+        mimeType = 'audio/webm'; // Android uses webm
+      }
+
+      const mediaRecorder = new MediaRecorder(stream, { mimeType });
       mediaRecorderRef.current = mediaRecorder;
       audioChunksRef.current = [];
 
@@ -127,8 +134,8 @@ export default function ReportProblem() {
       };
 
       mediaRecorder.onstop = async () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        await processVoiceToText(audioBlob);
+        const audioBlob = new Blob(audioChunksRef.current, { type: mimeType });
+        await processVoiceToText(audioBlob, mimeType);
         stream.getTracks().forEach(track => track.stop());
       };
 
@@ -150,14 +157,19 @@ export default function ReportProblem() {
   };
 
   // --- 3. PROCESS VOICE ---
-  const processVoiceToText = async (audioBlob: Blob) => {
+  const processVoiceToText = async (audioBlob: Blob, mimeType: string) => {
     try {
       const groqKey = import.meta.env.VITE_GROQ_API_KEY;
       
+      // Determine file extension based on MIME type
+      const fileExt = mimeType.includes('mp4') ? 'mp4' : 'webm';
+      
       const formData = new FormData();
-      formData.append('file', audioBlob, 'voice.webm');
+      formData.append('file', audioBlob, `voice.${fileExt}`);
       formData.append('model', 'whisper-large-v3');
-      formData.append('language', i18n.language === 'te' ? 'te' : 'en');
+      
+      // FORCE TELUGU LANGUAGE
+      formData.append('language', 'te'); 
       formData.append('response_format', 'json');
 
       const transcribeRes = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
@@ -187,7 +199,6 @@ export default function ReportProblem() {
     else startRecording();
   };
 
-  // --- REST OF THE FORM LOGIC ---
   const getLocation = () => {
     if (!navigator.geolocation) return toast.error("Geolocation not supported.");
     setIsLocating(true);
@@ -234,7 +245,7 @@ export default function ReportProblem() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return setError('You must be logged in.');
-    if (successData) return; // Prevent duplicate submissions
+    if (successData) return;
     
     setIsSubmitting(true);
     setError('');
@@ -298,7 +309,6 @@ export default function ReportProblem() {
 
       if (dbError) throw dbError;
       
-      // Show Success Screen
       setSuccessData({ code: complaintCode });
       
     } catch (err: any) {
@@ -313,15 +323,12 @@ export default function ReportProblem() {
   if (successData) {
     return (
       <div className="report-problem-bg relative">
-        {/* Confetti */}
         <Confetti />
-
         <motion.div 
           initial={{ opacity: 0, scale: 0.9 }} 
           animate={{ opacity: 1, scale: 1 }} 
           className="relative z-10 w-full max-w-md bg-[#123D2E]/95 backdrop-blur-xl border border-white/20 rounded-3xl p-8 text-center shadow-[0_0_100px_rgba(16,185,129,0.3)]"
         >
-          {/* Glowing Checkmark */}
           <motion.div 
             initial={{ scale: 0 }} 
             animate={{ scale: 1 }} 
@@ -349,7 +356,6 @@ export default function ReportProblem() {
             Thank you for helping improve our village.
           </motion.p>
 
-          {/* Tracking ID Box */}
           <motion.div 
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -369,7 +375,6 @@ export default function ReportProblem() {
             {copied && <p className="text-xs text-emerald-400 text-right mt-1 font-medium">Copied!</p>}
           </motion.div>
 
-          {/* Circular Countdown */}
           <motion.div 
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
