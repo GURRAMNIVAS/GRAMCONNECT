@@ -85,12 +85,11 @@ export default function AdminDashboard({ activeTab = 'all', activeName = 'Overvi
       await new Promise(resolve => setTimeout(resolve, 1500));
       toast.success("🤖 AI Analysis Complete: Issue verified!");
 
-      // Grab the remark typed by the admin (or use a default)
       const currentRemark = remarks[complaintId] || 'Issue has been fixed and verified.';
 
       const { error: dbError } = await supabase.from('complaints').update({ 
         resolution_image_url: data.publicUrl,
-        admin_remark: currentRemark, // Save the remark
+        admin_remark: currentRemark,
         status: 'resolved' 
       }).eq('id', complaintId);
 
@@ -375,10 +374,10 @@ export default function AdminDashboard({ activeTab = 'all', activeName = 'Overvi
                   </select>
                 </div>
 
-                {/* Description & Image */}
+                {/* Description & Image - REMOVED LINE CLAMP FOR FULL TEXT */}
                 <div className="flex gap-3 items-start bg-white/5 p-3 rounded-lg">
                   <div className="flex-1">
-                    <p className="text-xs text-white/80">{complaint.description}</p>
+                    <p className="text-xs text-white/80 whitespace-pre-wrap break-words">{complaint.description}</p>
                   </div>
                   {complaint.image_url && (
                     <a href={complaint.image_url} target="_blank" rel="noreferrer">
@@ -387,11 +386,11 @@ export default function AdminDashboard({ activeTab = 'all', activeName = 'Overvi
                   )}
                 </div>
 
-                {/* AI Analysis */}
+                {/* AI Analysis - REMOVED LINE CLAMP FOR FULL TEXT */}
                 {complaint.ai_analysis && (
                   <div className="bg-purple-500/10 border border-purple-500/20 p-3 rounded-lg">
                     <span className="text-[10px] font-bold text-purple-300 flex items-center gap-1 mb-1"><Sparkles size={10}/> AI Verdict:</span>
-                    <p className="text-xs text-white/80 leading-relaxed line-clamp-3">{complaint.ai_analysis}</p>
+                    <p className="text-xs text-white/80 leading-relaxed whitespace-pre-wrap break-words">{complaint.ai_analysis}</p>
                   </div>
                 )}
 

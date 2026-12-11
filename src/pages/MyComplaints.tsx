@@ -161,7 +161,7 @@ export default function MyComplaints() {
           </select>
         </div>
 
-        {/* COMPLAINTS LIST */}
+        {/* COMPLAINTS LIST - FIXED FOR MOBILE */}
         <div className="space-y-4">
           {filteredComplaints.length === 0 ? (
             <div className="empty-state">
@@ -174,43 +174,47 @@ export default function MyComplaints() {
             filteredComplaints.map((complaint) => {
               const statusStyle = getStatusBadge(complaint.status);
               return (
-                <div key={complaint.id} className="data-card">
-                  {complaint.image_url ? (
-                    <img src={complaint.image_url} alt="Evidence" className="w-24 h-24 object-cover rounded-xl border border-gray-200 flex-shrink-0" />
-                  ) : (
-                    <div className="w-24 h-24 rounded-xl bg-gray-100 flex items-center justify-center flex-shrink-0 border border-gray-200"><FileText size={28} className="text-gray-400" /></div>
-                  )}
+                <div key={complaint.id} className="data-card flex-col sm:flex-row items-start sm:items-center gap-4">
+                  
+                  {/* Image and Details */}
+                  <div className="flex gap-4 w-full sm:w-auto flex-1">
+                    {complaint.image_url ? (
+                      <img src={complaint.image_url} alt="Evidence" className="w-20 h-20 sm:w-24 sm:h-24 object-cover rounded-xl border border-gray-200 flex-shrink-0" />
+                    ) : (
+                      <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl bg-gray-100 flex items-center justify-center flex-shrink-0 border border-gray-200"><FileText size={28} className="text-gray-400" /></div>
+                    )}
 
-                  <div className="flex-grow">
-                    <h4 className="text-lg font-bold text-[#166534]">{complaint.complaint_code}</h4>
-                    
-                    <div className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-1">
-                      {(() => {
-                        const cat = CATEGORIES.find(c => c.id === complaint.category);
-                        if (cat) { const Icon = cat.icon; return <Icon size={16} className={cat.color} />; }
-                        return <HelpCircle size={16} className="text-gray-400" />;
-                      })()}
-                      <span className="capitalize">{CATEGORIES.find(c => c.id === complaint.category)?.label || complaint.category.replace('_', ' ')}</span>
-                    </div>
-                    
-                    <p className="text-gray-600 text-sm mb-2 line-clamp-1">{complaint.description}</p>
-                    <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium">
-                      <Clock size={14} /> {t('reported_on')} {new Date(complaint.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    <div className="flex-grow">
+                      <h4 className="text-lg font-bold text-[#166534]">{complaint.complaint_code}</h4>
+                      
+                      <div className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-1">
+                        {(() => {
+                          const cat = CATEGORIES.find(c => c.id === complaint.category);
+                          if (cat) { const Icon = cat.icon; return <Icon size={16} className={cat.color} />; }
+                          return <HelpCircle size={16} className="text-gray-400" />;
+                        })()}
+                        <span className="capitalize">{CATEGORIES.find(c => c.id === complaint.category)?.label || complaint.category.replace('_', ' ')}</span>
+                      </div>
+                      
+                      <p className="text-gray-600 text-sm mb-2 line-clamp-2 sm:line-clamp-1">{complaint.description}</p>
+                      <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium">
+                        <Clock size={14} /> {t('reported_on')} {new Date(complaint.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      </div>
                     </div>
                   </div>
 
-                  <div className="flex-shrink-0 ml-4">
+                  {/* Status and Button */}
+                  <div className="flex flex-row sm:flex-col justify-between items-center sm:items-end w-full sm:w-auto mt-2 sm:mt-0 gap-3 sm:gap-2 border-t sm:border-t-0 pt-3 sm:pt-0 border-gray-100">
                     <span className={`px-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-2 ${statusStyle.bg} ${statusStyle.text}`}>
                       <span className={`w-2 h-2 rounded-full ${statusStyle.dot}`}></span>
                       {statusStyle.label}
                     </span>
-                  </div>
 
-                  <div className="flex-shrink-0 ml-4">
                     <button onClick={() => setSelectedComplaint(complaint)} className="px-4 py-2 border border-green-600 text-green-700 font-bold text-sm rounded-lg hover:bg-green-50 transition flex items-center gap-2">
                       {t('btn_view_details')} <ArrowRight size={16} />
                     </button>
                   </div>
+
                 </div>
               );
             })
